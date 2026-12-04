@@ -1,0 +1,254 @@
+# Human Resource Management API — ready-made requests for the VS Code "REST Client" extension
+#
+# How to use:
+#   1. Install the "REST Client" extension in VS Code (search for it in Extensions).
+#   2. Start the API (npm start in the project folder).
+#   3. Click "Send Request" above any request below. Read the response in the panel that opens.
+#   4. Run the login request(s) near the top FIRST — every later request reuses their tokens.
+#
+# Requests marked "expect: 4xx" are examples of requests that are SUPPOSED to be refused.
+
+@base = http://localhost:3000/api
+
+### Log in as the admin (created by npm run seed-admin)
+# @name adminLogin
+POST {{base}}/auth?action=login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin@12345" }
+
+
+### ======== Reference data (everything needs a login in this project) ========
+
+### Without a token, even the lists are refused
+# expect: 401
+GET {{base}}/departments
+
+### List departments
+GET {{base}}/departments
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### List positions
+GET {{base}}/positions
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### List the fixed leave types
+GET {{base}}/leave-types
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### Add a department
+POST {{base}}/departments
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "department_name": "Legal"
+}
+
+### Add a position
+POST {{base}}/positions
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "position_title": "Legal Counsel"
+}
+
+
+### ======== Admin: creating and managing employees (there is no sign-up page) ========
+
+### Create an employee account
+# @name newEmp
+POST {{base}}/employees
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "username": "emp1",
+  "email": "emp1@example.com",
+  "password": "password123",
+  "department_id": 2,
+  "position_id": 2,
+  "hire_date": "2026-09-01"
+}
+
+### List employees
+GET {{base}}/employees
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### One employee
+GET {{base}}/employees?id={{newEmp.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### Change only the position
+PUT {{base}}/employees?id={{newEmp.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "position_id": 5
+}
+
+### Suspend the employee (status is how you suspend)
+PUT {{base}}/employees?id={{newEmp.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "status": "suspended"
+}
+
+### Reinstate the employee
+PUT {{base}}/employees?id={{newEmp.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "status": "active"
+}
+
+### There is no register endpoint
+# expect: 404
+POST {{base}}/auth?action=register
+Content-Type: application/json
+
+{
+  "username": "x",
+  "email": "x@x.com",
+  "password": "password123"
+}
+
+
+### ======== Log in as the new employee ========
+
+### Employee login
+# @name userLogin
+POST {{base}}/auth?action=login
+Content-Type: application/json
+
+{
+  "username": "emp1",
+  "password": "password123"
+}
+
+### Your profile: department, position and hire date included
+GET {{base}}/auth?action=profile
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### An employee cannot list employees
+# expect: 403
+GET {{base}}/employees
+Authorization: Bearer {{userLogin.response.body.token}}
+
+
+### ======== Leave requests (employee) ========
+
+### Request annual leave
+# @name leave1
+POST {{base}}/leave-requests
+Authorization: Bearer {{userLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "leave_type_id": 1,
+  "start_date": "2030-10-05",
+  "end_date": "2030-10-09",
+  "reason": "Family trip"
+}
+
+### A one-day request (end date equal to start date) is allowed
+# @name leave2
+POST {{base}}/leave-requests
+Authorization: Bearer {{userLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "leave_type_id": 2,
+  "start_date": "2030-11-12",
+  "end_date": "2030-11-12",
+  "reason": "Clinic visit"
+}
+
+### End before start is refused
+# expect: 400
+POST {{base}}/leave-requests
+Authorization: Bearer {{userLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "leave_type_id": 1,
+  "start_date": "2030-10-10",
+  "end_date": "2030-10-09"
+}
+
+### Your requests (paginated)
+GET {{base}}/leave-requests
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### Only the Sick ones (filter by the type's NAME)
+GET {{base}}/leave-requests?leave_type=Sick
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### Only the pending ones, page 1 of size 5
+GET {{base}}/leave-requests?status=pending&page=1&limit=5
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### One request
+GET {{base}}/leave-requests?id={{leave1.response.body.id}}
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### Cancel the second (this DELETES it)
+PUT {{base}}/leave-requests?id={{leave2.response.body.id}}&action=cancel
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### It no longer exists
+# expect: 404
+GET {{base}}/leave-requests?id={{leave2.response.body.id}}
+Authorization: Bearer {{userLogin.response.body.token}}
+
+
+### ======== Admin: reviewing leave requests ========
+
+### Everyone's pending requests
+GET {{base}}/leave-requests?status=pending
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### Approve the first request
+PUT {{base}}/leave-requests?id={{leave1.response.body.id}}&action=approve
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### An approved request can't be decided again
+# expect: 400
+PUT {{base}}/leave-requests?id={{leave1.response.body.id}}&action=reject
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### An employee cannot approve
+# expect: 403
+PUT {{base}}/leave-requests?id={{leave1.response.body.id}}&action=approve
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### Site statistics
+GET {{base}}/statistics
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+
+### ======== Your own account ========
+
+### Change your password
+PUT {{base}}/auth?action=change-password
+Authorization: Bearer {{userLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "current_password": "password123",
+  "new_password": "newpassword1"
+}
+
+### Log out (the token stops working afterwards)
+POST {{base}}/auth?action=logout
+Authorization: Bearer {{userLogin.response.body.token}}
+
+### The old token is now rejected
+# expect: 401
+GET {{base}}/auth?action=profile
+Authorization: Bearer {{userLogin.response.body.token}}
