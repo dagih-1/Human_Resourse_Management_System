@@ -1,1 +1,1 @@
-# Hotel_Management_System
+# Hotel_Resourse_Managment_system
