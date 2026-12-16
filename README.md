@@ -1,3 +1,14 @@
+# Group Members
+1,Dagmawit Hagos            RCD/   /2017
+2,Yafet solomon              RCD/1817/2017
+3,Elshaday Abebayehu         RCD/   /2017
+4,Sofanit Ashebir           RCD/   /2017
+5,Saron Abnet               RCD/   /2017
+
+
+
+
+
 # Human Resource Management System — API (vanilla Node.js, no Express)
 
 Plain Node.js (no framework) REST-style API using the built-in `http` module
